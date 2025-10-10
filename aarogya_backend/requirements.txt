@@ -1,0 +1,23 @@
+# Core FastAPI
+fastapi[standard]==0.118.3
+uvicorn[standard]==0.23.2
+
+# NumPy (compatible with PyTorch)
+numpy<2
+
+# PyTorch (CPU version for Mac)
+torch==2.2.2
+torchvision==0.17.2
+torchaudio==2.2.2
+
+# YOLOv8
+ultralytics==8.0.199  # make sure this is the latest stable
+
+# OpenCV for camera/video processing
+opencv-python==4.9.1.26
+
+# Pydantic for request/response models
+pydantic==2.6.1
+
+# Optional: other utilities
+python-multipart==0.0.6  # for video/file upload
