@@ -7,7 +7,7 @@ router = APIRouter()
 @router.post("/")
 async def generate_report(request: ReportRequest):
     """
-    Generate a health report using MedLLaMA2 model.
+    Generate a structured health report using MedLLaMA2.
     """
     report = generate_health_report(request.symptoms, request.medical_history or "")
     return {
