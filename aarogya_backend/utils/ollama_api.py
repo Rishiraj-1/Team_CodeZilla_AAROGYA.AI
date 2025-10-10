@@ -29,19 +29,16 @@ Generate a detailed health report including:
 
         sections = {"diagnosis": "", "tests": "", "treatment": "", "preventive": ""}
 
-        # Multi-pattern regex for each section
         diagnosis_matches = re.findall(r"(likely .*?\.|diagnosis[:\-].*?\.)", text, re.I)
         tests_matches = re.findall(r"(recommend(ed)? .*?\.|X-ray.*?\.|blood.*?\.)", text, re.I)
         treatment_matches = re.findall(r"(course of .*?\.|treat(ment|ment plan).*?\.|medications.*?\.)", text, re.I)
         preventive_matches = re.findall(r"(preventive .*?\.|tips .*?\.|encourage .*?\.|hygiene .*?\.)", text, re.I)
 
-        # Flatten tuples into strings if regex returns groups
         sections["diagnosis"] = " ".join([m[0] if isinstance(m, tuple) else m for m in diagnosis_matches])
         sections["tests"] = " ".join([m[0] if isinstance(m, tuple) else m for m in tests_matches])
         sections["treatment"] = " ".join([m[0] if isinstance(m, tuple) else m for m in treatment_matches])
         sections["preventive"] = " ".join([m[0] if isinstance(m, tuple) else m for m in preventive_matches])
 
-        # Fallback if nothing detected
         if all(not v for v in sections.values()):
             sections = {"raw": text}
 
