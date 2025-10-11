@@ -1,0 +1,11 @@
+{
+  "report_id": "1dea1016-50bd-4332-89a0-7250f3fbcf43",
+  "user_id": "sujal",
+  "timestamp": "2025-10-11T03:43:35.051531",
+  "data": {
+    "diagnosis": "",
+    "tests": "recommend imaging studies like chest X-ray to confirm this diagnosis.",
+    "treatment": "Treatment would typically involve antibiotics, depending on the severity and type of infection.",
+    "preventive": "Preventive care tips include encouraging hand hygiene, avoiding close contact with people who are sick, getting the flu shot every year, and practicing good cough and sneeze etiquette."
+  }
+}
