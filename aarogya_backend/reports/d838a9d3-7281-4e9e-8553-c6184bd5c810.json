@@ -1,0 +1,11 @@
+{
+  "report_id": "d838a9d3-7281-4e9e-8553-c6184bd5c810",
+  "user_id": "sujal",
+  "timestamp": "2025-10-11T04:44:49.098034",
+  "data": {
+    "diagnosis": "",
+    "tests": "recommend a chest x-ray to confirm the diagnosis.",
+    "treatment": "",
+    "preventive": "Encourage good hand hygiene and cough etiquette."
+  }
+}

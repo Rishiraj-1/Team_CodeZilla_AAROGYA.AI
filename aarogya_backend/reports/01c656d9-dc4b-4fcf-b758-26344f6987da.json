@@ -1,0 +1,11 @@
+{
+  "report_id": "01c656d9-dc4b-4fcf-b758-26344f6987da",
+  "user_id": "sujal",
+  "timestamp": "2025-10-11T04:45:33.085998",
+  "data": {
+    "diagnosis": "likely she has pneumonia. likely diagnosis is pneumonia due to her symptoms of cough, fever, and chest pain in conjunction with a good medical history.",
+    "tests": "X-ray and blood tests to check for an infection. recommended tests are a chest X-ray and blood tests for infection.",
+    "treatment": "Treatment typically involves antibiotics for at least 7-10 days. Treatment typically involves antibiotics and rest.",
+    "preventive": "Preventive care tips include proper hand hygiene, avoiding close contact with sick people, and ensuring adequate vaccination for infectious diseases. Preventive care tips include proper hand hygiene, avoiding close contact with sick people, and ensuring adequate vaccination for infectious diseases."
+  }
+}

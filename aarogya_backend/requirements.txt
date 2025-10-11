@@ -1,0 +1,11 @@
+fastapi[standard]==0.118.3
+uvicorn[standard]==0.23.2
+pydantic==2.6.1
+requests==2.31.0
+python-multipart==0.0.6
+ultralytics==8.0.199
+opencv-python==4.9.1.26
+numpy<2
+torch==2.2.2
+torchvision==0.17.2
+firebase-admin==6.5.0
