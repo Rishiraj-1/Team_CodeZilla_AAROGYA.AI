@@ -15,6 +15,7 @@ import YogaTraining from "./pages/YogaTraining";
 import RAG from "./pages/RAG";
 import SmartScheduler from "./pages/SmartScheduler";
 import Community from "./pages/Community";
+import Emergency from "./pages/Emergency";
 import TestAuth from "./pages/TestAuth";
 import DebugDashboard from "./pages/DebugDashboard";
 import NotFound from "./pages/NotFound";
@@ -80,6 +81,14 @@ const App = () => (
                element={
                  <ProtectedRoute>
                    <Community />
+                 </ProtectedRoute>
+               } 
+             />
+             <Route 
+               path="/emergency" 
+               element={
+                 <ProtectedRoute>
+                   <Emergency />
                  </ProtectedRoute>
                } 
              />

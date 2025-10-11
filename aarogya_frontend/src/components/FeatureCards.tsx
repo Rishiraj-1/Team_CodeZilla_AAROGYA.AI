@@ -129,6 +129,16 @@ const FeatureCards = () => {
                           Join Community →
                         </Button>
                       </Link>
+                    ) : feature.title === "Emergency Detection" ? (
+                      <Link to="/emergency">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-primary hover:text-primary-foreground hover:bg-primary/20"
+                        >
+                          Try Emergency AI →
+                        </Button>
+                      </Link>
                     ) : (
                       <Button
                         variant="ghost"

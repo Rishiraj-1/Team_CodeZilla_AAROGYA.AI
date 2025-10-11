@@ -111,10 +111,79 @@ export const apiService = {
   },
 
   // Emergency endpoints
-  async triggerEmergency(location?: string) {
-    const response = await apiRequest('/emergency', {
+  async triggerEmergency(userId: string, location: string, event: string) {
+    const formData = new FormData();
+    formData.append('user_id', userId);
+    formData.append('location', location);
+    formData.append('event', event);
+
+    const response = await fetch(`${API_BASE_URL}/emergency`, {
       method: 'POST',
-      body: JSON.stringify({ location }),
+      headers: {
+        ...(await getAuthToken() && { Authorization: `Bearer ${await getAuthToken()}` }),
+      },
+      body: formData,
+    });
+    return response.json();
+  },
+
+  async testEmergencyAlert(userId: string, location: string) {
+    const response = await apiRequest(`/emergency/test-alert/${userId}?location=${encodeURIComponent(location)}`, {
+      method: 'POST',
+    });
+    return response.json();
+  },
+
+  async getEmergencyHistory(userId: string) {
+    const response = await apiRequest(`/emergency/history/${userId}`);
+    return response.json();
+  },
+
+  async getUserEmergencyInfo(userId: string) {
+    const response = await apiRequest(`/emergency/user-info/${userId}`);
+    return response.json();
+  },
+
+  async updateUserEmergencyInfo(userId: string, userInfo: any) {
+    const response = await apiRequest(`/emergency/user-info/${userId}`, {
+      method: 'POST',
+      body: JSON.stringify(userInfo),
+    });
+    return response.json();
+  },
+
+  async getEmergencyContacts(userId: string) {
+    const response = await apiRequest(`/emergency/contacts/${userId}`);
+    return response.json();
+  },
+
+  async addEmergencyContact(userId: string, contact: any) {
+    const response = await apiRequest(`/emergency/contacts/${userId}`, {
+      method: 'POST',
+      body: JSON.stringify(contact),
+    });
+    return response.json();
+  },
+
+  async deleteEmergencyContact(userId: string, contactIndex: number) {
+    const response = await apiRequest(`/emergency/contacts/${userId}/${contactIndex}`, {
+      method: 'DELETE',
+    });
+    return response.json();
+  },
+
+  async continuousFallDetection(userId: string, location: string, videoFrame: string) {
+    const formData = new FormData();
+    formData.append('user_id', userId);
+    formData.append('location', location);
+    formData.append('video_frame', videoFrame);
+
+    const response = await fetch(`${API_BASE_URL}/emergency/continuous-detection/${userId}`, {
+      method: 'POST',
+      headers: {
+        ...(await getAuthToken() && { Authorization: `Bearer ${await getAuthToken()}` }),
+      },
+      body: formData,
     });
     return response.json();
   },
