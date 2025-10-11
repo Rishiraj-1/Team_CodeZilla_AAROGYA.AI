@@ -79,3 +79,22 @@ out/
 .env.development.local
 .env.test.local
 .env.production.local
+
+# Firebase and Google Cloud credentials
+serviceAccountKey.json
+*.json
+!package.json
+!package-lock.json
+!tsconfig.json
+!tsconfig.*.json
+!components.json
+!tailwind.config.ts
+!vite.config.ts
+!postcss.config.js
+!eslint.config.js
+
+# API Keys and secrets
+*.key
+*.pem
+*.p12
+*.pfx
