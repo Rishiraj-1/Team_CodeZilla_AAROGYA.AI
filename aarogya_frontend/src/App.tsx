@@ -7,6 +7,7 @@ import Index from "./pages/Index";
 import Dashboard from "./pages/Dashboard";
 import Yoga from "./pages/Yoga";
 import YogaTraining from "./pages/YogaTraining";
+import RAG from "./pages/RAG";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -22,6 +23,7 @@ const App = () => (
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/yoga" element={<Yoga />} />
           <Route path="/yoga/training/:pose" element={<YogaTraining />} />
+          <Route path="/rag" element={<RAG />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>

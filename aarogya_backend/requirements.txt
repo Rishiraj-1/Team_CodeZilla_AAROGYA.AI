@@ -9,3 +9,13 @@ numpy<2
 torch==2.2.2
 torchvision==0.17.2
 firebase-admin==6.5.0
+# RAG Dependencies
+langchain==0.2.16
+langchain-community==0.2.31
+langchain-core==0.2.27
+langchain-google-genai==0.0.26
+langchain-ollama==0.0.4
+langchain-pinecone==0.0.9
+pinecone-client==3.0.1
+pdf-parse==1.1.1
+python-dotenv==1.0.0

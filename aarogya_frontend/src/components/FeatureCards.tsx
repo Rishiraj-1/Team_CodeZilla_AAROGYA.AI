@@ -1,6 +1,6 @@
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { Mic, FileSearch, Eye, Activity, AlertCircle, Users, Sparkles } from "lucide-react";
+import { Mic, FileSearch, Eye, Activity, AlertCircle, Users, Sparkles, Brain, Stethoscope } from "lucide-react";
 import { Link } from "react-router-dom";
 
 const features = [
@@ -45,6 +45,12 @@ const features = [
     title: "Health Community",
     description: "Connect with peers, share tips, and learn from verified medical content and experts.",
     gradient: "from-neon-emerald to-neon-cyan",
+  },
+  {
+    icon: Brain,
+    title: "Medical AI Assistant",
+    description: "Advanced RAG-powered medical consultation with document analysis and health guidance.",
+    gradient: "from-neon-cyan to-neon-aqua",
   },
 ];
 
@@ -109,6 +115,16 @@ const FeatureCards = () => {
                           className="text-primary hover:text-primary-foreground hover:bg-primary/20"
                         >
                           Try Yoga AI →
+                        </Button>
+                      </Link>
+                    ) : feature.title === "Medical AI Assistant" ? (
+                      <Link to="/rag">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-primary hover:text-primary-foreground hover:bg-primary/20"
+                        >
+                          Try Medical AI →
                         </Button>
                       </Link>
                     ) : (
