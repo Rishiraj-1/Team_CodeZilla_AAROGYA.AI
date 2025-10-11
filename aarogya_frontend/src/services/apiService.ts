@@ -1,0 +1,160 @@
+import { auth } from '../lib/firebase';
+
+const API_BASE_URL = 'http://localhost:8000'; // Update this to your backend URL
+
+// Get the current user's ID token for authentication
+const getAuthToken = async (): Promise<string | null> => {
+  try {
+    const user = auth.currentUser;
+    if (user) {
+      return await user.getIdToken();
+    }
+    return null;
+  } catch (error) {
+    console.error('Error getting auth token:', error);
+    return null;
+  }
+};
+
+// Generic API request function with authentication
+const apiRequest = async (
+  endpoint: string,
+  options: RequestInit = {}
+): Promise<Response> => {
+  const token = await getAuthToken();
+  
+  const headers = {
+    'Content-Type': 'application/json',
+    ...(token && { Authorization: `Bearer ${token}` }),
+    ...options.headers,
+  };
+
+  const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+    ...options,
+    headers,
+  });
+
+  if (!response.ok) {
+    throw new Error(`API request failed: ${response.statusText}`);
+  }
+
+  return response;
+};
+
+// API service functions
+export const apiService = {
+  // Authentication endpoints
+  async getCurrentUser() {
+    const response = await apiRequest('/auth/me');
+    return response.json();
+  },
+
+  async getUserProfile() {
+    const response = await apiRequest('/auth/profile');
+    return response.json();
+  },
+
+  // Chat endpoints
+  async sendMessage(message: string) {
+    const response = await apiRequest('/chat', {
+      method: 'POST',
+      body: JSON.stringify({ message }),
+    });
+    return response.json();
+  },
+
+  // Report endpoints
+  async uploadReport(file: File, reportType: string) {
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('report_type', reportType);
+
+    const token = await getAuthToken();
+    const response = await fetch(`${API_BASE_URL}/report/upload`, {
+      method: 'POST',
+      headers: {
+        ...(token && { Authorization: `Bearer ${token}` }),
+      },
+      body: formData,
+    });
+
+    if (!response.ok) {
+      throw new Error(`Report upload failed: ${response.statusText}`);
+    }
+
+    return response.json();
+  },
+
+  async getReports() {
+    const response = await apiRequest('/report');
+    return response.json();
+  },
+
+  // Fitness endpoints
+  async getFitnessData() {
+    const response = await apiRequest('/fitness');
+    return response.json();
+  },
+
+  async startFitnessSession() {
+    const response = await apiRequest('/fitness/start', {
+      method: 'POST',
+    });
+    return response.json();
+  },
+
+  async stopFitnessSession() {
+    const response = await apiRequest('/fitness/stop', {
+      method: 'POST',
+    });
+    return response.json();
+  },
+
+  // Emergency endpoints
+  async triggerEmergency(location?: string) {
+    const response = await apiRequest('/emergency', {
+      method: 'POST',
+      body: JSON.stringify({ location }),
+    });
+    return response.json();
+  },
+
+  // Community endpoints
+  async getCommunityPosts() {
+    const response = await apiRequest('/community');
+    return response.json();
+  },
+
+  async createCommunityPost(title: string, content: string, category: string) {
+    const response = await apiRequest('/community', {
+      method: 'POST',
+      body: JSON.stringify({ title, content, category }),
+    });
+    return response.json();
+  },
+
+  // RAG endpoints
+  async askQuestion(question: string) {
+    const response = await apiRequest('/rag/ask', {
+      method: 'POST',
+      body: JSON.stringify({ question }),
+    });
+    return response.json();
+  },
+
+  // Routine endpoints
+  async getRoutine() {
+    const response = await apiRequest('/routine');
+    return response.json();
+  },
+
+  async generateRoutine(preferences: any) {
+    const response = await apiRequest('/routine/generate', {
+      method: 'POST',
+      body: JSON.stringify(preferences),
+    });
+    return response.json();
+  },
+};
+
+export default apiService;
