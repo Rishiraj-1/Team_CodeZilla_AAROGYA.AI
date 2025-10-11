@@ -15,6 +15,7 @@ const Header: React.FC = () => {
     { name: 'Fitness', href: '/fitness' },
     { name: 'Yoga', href: '/yoga' },
     { name: 'RAG', href: '/rag' },
+    { name: 'Community', href: '/community' },
   ];
 
   const isActive = (path: string) => {
