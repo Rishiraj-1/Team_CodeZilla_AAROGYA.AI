@@ -1,27 +1,9 @@
 import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
-import { Mic, FileSearch, Eye, Activity, AlertCircle, Users, Sparkles, Brain, Stethoscope } from "lucide-react";
+import { Activity, AlertCircle, Users, Sparkles, Brain, Stethoscope } from "lucide-react";
 import { Link } from "react-router-dom";
 
 const features = [
-  {
-    icon: Mic,
-    title: "Voice Health Assistant",
-    description: "Natural AI conversations for health guidance, routine planning, and daily wellness tips.",
-    gradient: "from-neon-aqua to-neon-sky",
-  },
-  {
-    icon: FileSearch,
-    title: "Symptom Analysis",
-    description: "Describe symptoms for instant AI analysis, risk assessment, and doctor recommendations.",
-    gradient: "from-neon-pink to-neon-purple",
-  },
-  {
-    icon: Eye,
-    title: "Medical Vision AI",
-    description: "Upload X-rays or MRIs for Vision Transformer-powered anomaly detection and insights.",
-    gradient: "from-neon-sky to-neon-blue",
-  },
   {
     icon: Activity,
     title: "Smart Health Scheduler",
@@ -49,7 +31,7 @@ const features = [
   {
     icon: Brain,
     title: "Medical AI Assistant",
-    description: "Advanced RAG-powered medical consultation with document analysis and health guidance.",
+    description: "Comprehensive AI-powered medical consultation combining text-based health conversations, symptom analysis with risk assessment, and advanced RAG-powered document analysis for complete health guidance.",
     gradient: "from-neon-cyan to-neon-aqua",
   },
 ];
@@ -135,6 +117,26 @@ const FeatureCards = () => {
                           className="text-primary hover:text-primary-foreground hover:bg-primary/20"
                         >
                           Try Smart Scheduler →
+                        </Button>
+                      </Link>
+                    ) : feature.title === "Health Community" ? (
+                      <Link to="/community">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-primary hover:text-primary-foreground hover:bg-primary/20"
+                        >
+                          Join Community →
+                        </Button>
+                      </Link>
+                    ) : feature.title === "Emergency Detection" ? (
+                      <Link to="/emergency">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-primary hover:text-primary-foreground hover:bg-primary/20"
+                        >
+                          Try Emergency AI →
                         </Button>
                       </Link>
                     ) : (

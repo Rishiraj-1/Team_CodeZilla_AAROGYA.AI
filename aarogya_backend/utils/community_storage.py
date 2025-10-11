@@ -6,7 +6,7 @@ from uuid import uuid4
 BASE_DIR = "community_posts"
 os.makedirs(BASE_DIR, exist_ok=True)
 
-def create_post(user_id: str, title: str, content: str) -> dict:
+def create_post(user_id: str, title: str, content: str, category: str = "general") -> dict:
     post_id = str(uuid4())
     ts = datetime.utcnow().isoformat()
     post = {
@@ -14,6 +14,7 @@ def create_post(user_id: str, title: str, content: str) -> dict:
         "user_id": user_id,
         "title": title,
         "content": content,
+        "category": category,
         "timestamp": ts,
         "replies": []
     }
