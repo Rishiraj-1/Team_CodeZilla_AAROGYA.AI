@@ -24,8 +24,8 @@ const features = [
   },
   {
     icon: Activity,
-    title: "Fitness Monitoring",
-    description: "Real-time pose tracking and posture correction for yoga, workouts, and daily activities.",
+    title: "Smart Health Scheduler",
+    description: "AI-powered task scheduling, diet planning, and wellness advisor for personalized health management.",
     gradient: "from-neon-blue to-neon-purple",
   },
   {
@@ -125,6 +125,16 @@ const FeatureCards = () => {
                           className="text-primary hover:text-primary-foreground hover:bg-primary/20"
                         >
                           Try Medical AI →
+                        </Button>
+                      </Link>
+                    ) : feature.title === "Smart Health Scheduler" ? (
+                      <Link to="/fitness">
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="text-primary hover:text-primary-foreground hover:bg-primary/20"
+                        >
+                          Try Smart Scheduler →
                         </Button>
                       </Link>
                     ) : (

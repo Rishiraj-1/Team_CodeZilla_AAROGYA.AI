@@ -2,8 +2,11 @@ import { motion } from "framer-motion";
 import { Activity, Heart, Footprints, Target, TrendingUp, AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
+import { useAuth } from "../contexts/AuthContext";
 
 const Dashboard = () => {
+  const { user, userProfile } = useAuth();
+
   const stats = [
     { icon: Heart, label: "Wellness Score", value: "85", unit: "/100", color: "text-neon-pink" },
     { icon: Footprints, label: "Daily Steps", value: "8,542", unit: "steps", color: "text-neon-sky" },
@@ -29,13 +32,22 @@ const Dashboard = () => {
             <h1 className="text-4xl font-bold neon-glow bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent mb-2">
               Health Dashboard
             </h1>
-            <p className="text-muted-foreground">Track your wellness journey</p>
+            <p className="text-muted-foreground">
+              Welcome back, {userProfile?.displayName || user?.displayName || 'User'}!
+            </p>
           </motion.div>
-          <Link to="/">
-            <Button variant="outline" className="backdrop-blur-sm">
-              Back to Home
-            </Button>
-          </Link>
+          <div className="flex gap-2">
+            <Link to="/fitness">
+              <Button variant="outline" className="backdrop-blur-sm">
+                Smart Scheduler
+              </Button>
+            </Link>
+            <Link to="/">
+              <Button variant="outline" className="backdrop-blur-sm">
+                Back to Home
+              </Button>
+            </Link>
+          </div>
         </div>
 
         {/* Stats Grid */}

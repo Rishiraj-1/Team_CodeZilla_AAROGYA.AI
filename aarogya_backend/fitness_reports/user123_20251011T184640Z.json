@@ -1,0 +1,10 @@
+{
+  "user_id": "user123",
+  "aggregated": {
+    "total_frames": 192,
+    "frames_analyzed": 38,
+    "bad_frames": 38,
+    "bad_percentage": 100.0,
+    "suggestions": []
+  }
+}
