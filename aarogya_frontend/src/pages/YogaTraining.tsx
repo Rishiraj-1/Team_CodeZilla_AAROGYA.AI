@@ -9,23 +9,18 @@ import { ArrowLeft, Activity, Target, Timer, TrendingUp } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 import { poseImages } from "@/utils/yoga/poseImages";
 import { poseInstructions, POINTS, keypointConnections, CLASS_NO } from "@/utils/yoga/poseData";
-import { drawPoint, drawSegment, landmarks_to_embedding } from "@/utils/yoga/poseHelpers";
+import { drawPoint, drawSegment } from "@/utils/yoga/poseHelpers";
+import { count } from "@/utils/yoga/music";
 
-// Change skeleton color to be visible on white background
+// Global variables for pose detection
 let skeletonColor = "rgb(30,30,30)";
-let poseList = [
-  "Tree", "Chair", "Cobra", "Warrior", "Dog",
-  "Shoulderstand", "Traingle",
-];
-
-let interval: NodeJS.Timeout;
-let trainingInterval: NodeJS.Timeout;
-let samplingInterval: NodeJS.Timeout;
+let interval: NodeJS.Timeout | null = null;
+let trainingInterval: NodeJS.Timeout | null = null;
+let samplingInterval: NodeJS.Timeout | null = null;
 let confidenceValues: number[] = [];
 let currentConfidenceValue = 0;
 let isCurrentlyTraining = false;
 let flag = false;
-let nextPoseTimeout: NodeJS.Timeout | null = null;
 
 function YogaTraining() {
   const { pose } = useParams<{ pose: string }>();
@@ -34,89 +29,65 @@ function YogaTraining() {
   const detectorRef = useRef<poseDetection.PoseDetector | null>(null);
   const classifierRef = useRef<tf.LayersModel | null>(null);
   
-  const [showConfetti, setShowConfetti] = useState(false);
+  const [currentPose, setCurrentPose] = useState(pose || "Tree");
+  const [isStartPose, setIsStartPose] = useState(false);
+  const [isTraining, setIsTraining] = useState(false);
+  const [countdown, setCountdown] = useState(10);
+  const [currentConfidence, setCurrentConfidence] = useState(0);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [startingTime, setStartingTime] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [poseTime, setPoseTime] = useState(0);
   const [bestPerform, setBestPerform] = useState(0);
-  const [currentPose, setCurrentPose] = useState(pose || "Tree");
-  const [isStartPose, setIsStartPose] = useState(false);
-  const [countdown, setCountdown] = useState(60);
   const [score, setScore] = useState(0);
-  const [isTraining, setIsTraining] = useState(false);
   const [samples, setSamples] = useState(0);
-  const [currentConfidence, setCurrentConfidence] = useState(0);
   const [predictedIQ, setPredictedIQ] = useState<string | null>(null);
+  const [showConfetti, setShowConfetti] = useState(false);
 
-  // New state variables for transitions
-  const [autoProgress, setAutoProgress] = useState(true);
-  const [showPoseTransition, setShowPoseTransition] = useState(false);
-  const [nextPoseName, setNextPoseName] = useState("");
-  const [transitionCountdown, setTransitionCountdown] = useState(3);
-  const [showSequenceProgress, setShowSequenceProgress] = useState(false);
-  const [completedPoses, setCompletedPoses] = useState<string[]>([]);
-  const [isAutoProgressPending, setIsAutoProgressPending] = useState(false);
+  // Pose detection helper functions
+  function get_center_point(landmarks: tf.Tensor, left_bodypart: number, right_bodypart: number) {
+    let left = tf.gather(landmarks, left_bodypart, 1);
+    let right = tf.gather(landmarks, right_bodypart, 1);
+    const center = tf.add(tf.mul(left, 0.5), tf.mul(right, 0.5));
+    return center;
+  }
 
-  useEffect(() => {
-    const timeDiff = (currentTime - startingTime) / 1000;
-    if (flag) {
-      setPoseTime(timeDiff);
-    }
-    if ((currentTime - startingTime) / 1000 > bestPerform) {
-      setBestPerform(timeDiff);
-    }
-  }, [currentTime]);
+  function get_pose_size(landmarks: tf.Tensor, torso_size_multiplier = 2.5) {
+    let hips_center = get_center_point(landmarks, POINTS.LEFT_HIP, POINTS.RIGHT_HIP);
+    let shoulders_center = get_center_point(landmarks, POINTS.LEFT_SHOULDER, POINTS.RIGHT_SHOULDER);
+    let torso_size = tf.norm(tf.sub(shoulders_center, hips_center));
+    let pose_center_new = get_center_point(landmarks, POINTS.LEFT_HIP, POINTS.RIGHT_HIP);
+    pose_center_new = tf.expandDims(pose_center_new, 1);
 
-  useEffect(() => {
-    setCurrentTime(0);
-    setPoseTime(0);
-    setBestPerform(0);
-  }, [currentPose]);
+    pose_center_new = tf.broadcastTo(pose_center_new, [1, 17, 2]);
+    let d = tf.gather(tf.sub(landmarks, pose_center_new), 0, 0);
+    let max_dist = tf.max(tf.norm(d, "euclidean", 0));
 
-  useEffect(() => {
-    return () => {
-      cleanupAllIntervals();
-      if (nextPoseTimeout) {
-        clearTimeout(nextPoseTimeout);
-        nextPoseTimeout = null;
-      }
-    };
-  }, []);
+    let pose_size = tf.maximum(tf.mul(torso_size, torso_size_multiplier), max_dist);
+    return pose_size;
+  }
 
-  // Transition countdown effect
-  useEffect(() => {
-    let transitionTimer: NodeJS.Timeout;
-    if (showPoseTransition && transitionCountdown > 0) {
-      transitionTimer = setTimeout(() => {
-        setTransitionCountdown((prev) => prev - 1);
-      }, 1000);
-    } else if (showPoseTransition && transitionCountdown === 0) {
-      setCurrentPose(nextPoseName);
-      setShowPoseTransition(false);
-      setTransitionCountdown(3);
+  function normalize_pose_landmarks(landmarks: tf.Tensor) {
+    let pose_center = get_center_point(landmarks, POINTS.LEFT_HIP, POINTS.RIGHT_HIP);
+    pose_center = tf.expandDims(pose_center, 1);
+    pose_center = tf.broadcastTo(pose_center, [1, 17, 2]);
+    landmarks = tf.sub(landmarks, pose_center);
 
-      setScore(0);
-      setSamples(0);
-      setPredictedIQ(null);
+    let pose_size = get_pose_size(landmarks);
+    landmarks = tf.div(landmarks, pose_size);
+    return landmarks;
+  }
 
-      setTimeout(() => {
-        startTraining();
-      }, 500);
-    }
-
-    return () => {
-      if (transitionTimer) clearTimeout(transitionTimer);
-    };
-  }, [showPoseTransition, transitionCountdown, nextPoseName]);
-
-  function cleanupAllIntervals() {
-    if (interval) clearInterval(interval);
-    if (trainingInterval) clearInterval(trainingInterval);
-    if (samplingInterval) clearInterval(samplingInterval);
+  function landmarks_to_embedding(landmarks: tf.Tensor) {
+    landmarks = normalize_pose_landmarks(tf.expandDims(landmarks, 0));
+    let embedding = tf.reshape(landmarks, [1, 34]);
+    return embedding;
   }
 
   const runMovenet = async () => {
     try {
+      // Ensure TensorFlow.js is ready and set the backend
       await tf.ready();
       await tf.setBackend("webgl");
 
@@ -134,24 +105,25 @@ function YogaTraining() {
       detectorRef.current = detector;
       classifierRef.current = poseClassifier;
 
+      const countAudio = new Audio(count);
+      countAudio.loop = true;
+
       if (interval) clearInterval(interval);
 
       interval = setInterval(() => {
-        detectPose(detector, poseClassifier);
+        detectPose(detector, poseClassifier, countAudio);
       }, 100);
-
-      setShowSequenceProgress(true);
-      setCompletedPoses([]);
     } catch (error) {
       console.error("Error initializing models:", error);
+      setError("Failed to initialize pose detection models. Please refresh the page.");
     }
   };
 
-  const detectPose = async (detector: poseDetection.PoseDetector, poseClassifier: tf.LayersModel) => {
+  const detectPose = async (detector: poseDetection.PoseDetector, poseClassifier: tf.LayersModel, countAudio: HTMLAudioElement) => {
     if (
       typeof webcamRef.current !== "undefined" &&
       webcamRef.current !== null &&
-      webcamRef.current.video?.readyState === 4
+      webcamRef.current.video.readyState === 4
     ) {
       try {
         let notDetected = 0;
@@ -175,7 +147,7 @@ function YogaTraining() {
               !(keypoint.name === "left_eye" || keypoint.name === "right_eye")
             ) {
               drawPoint(ctx, keypoint.x, keypoint.y, 8, "rgb(30,30,30)");
-              let connections = keypointConnections[keypoint.name as keyof typeof keypointConnections];
+              let connections = keypointConnections[keypoint.name];
               try {
                 connections.forEach((connection) => {
                   let conName = connection.toUpperCase();
@@ -206,7 +178,7 @@ function YogaTraining() {
         const processedInput = landmarks_to_embedding(tf.tensor(input));
         const classification = poseClassifier.predict(processedInput);
 
-        classification.array().then((data) => {
+        (classification as tf.Tensor).array().then((data: any) => {
           const classNo = CLASS_NO[currentPose as keyof typeof CLASS_NO];
           const confidence = data[0][classNo] * 100;
 
@@ -215,19 +187,22 @@ function YogaTraining() {
 
           if (confidence > 97) {
             if (!flag) {
-              setStartingTime(new Date().getTime());
+              countAudio.play();
+              setStartingTime(new Date(Date()).getTime());
               flag = true;
             }
-            setCurrentTime(new Date().getTime());
+            setCurrentTime(new Date(Date()).getTime());
             skeletonColor = "rgb(0,255,0)";
           } else {
             flag = false;
             skeletonColor = "rgb(30,30,30)";
+            countAudio.pause();
+            countAudio.currentTime = 0;
           }
 
           ctx.font = "bold 24px Arial";
           ctx.fillStyle = "rgb(30,30,30)";
-          const canvasWidth = canvasRef.current?.width || 640;
+          const canvasWidth = canvasRef.current!.width;
           ctx.fillText(`Pose: ${currentPose}`, canvasWidth - 200, 50);
           ctx.fillText(`Confidence: ${Math.round(confidence)}%`, 50, 50);
 
@@ -251,6 +226,12 @@ function YogaTraining() {
       if (isCurrentlyTraining && currentConfidenceValue > 0) {
         confidenceValues.push(currentConfidenceValue);
         setSamples(confidenceValues.length);
+        console.log(
+          "Added confidence:",
+          currentConfidenceValue,
+          "Total samples:",
+          confidenceValues.length
+        );
       }
     }, 100);
   };
@@ -272,7 +253,11 @@ function YogaTraining() {
   };
 
   const calculateScore = () => {
+    console.log("Calculating final score...");
+    console.log("Confidence values collected:", confidenceValues.length);
+
     if (confidenceValues.length === 0) {
+      console.log("No confidence values recorded");
       setScore(0);
       setPredictedIQ("N/A");
       return;
@@ -293,50 +278,11 @@ function YogaTraining() {
 
     setShowConfetti(true);
     setTimeout(() => setShowConfetti(false), 5000);
-
-    if (!completedPoses.includes(currentPose)) {
-      setCompletedPoses((prev) => [...prev, currentPose]);
-    }
-
-    if (autoProgress) {
-      if (nextPoseTimeout) {
-        clearTimeout(nextPoseTimeout);
-      }
-
-      setIsAutoProgressPending(true);
-
-      nextPoseTimeout = setTimeout(() => {
-        moveToNextPose();
-        setIsAutoProgressPending(false);
-        nextPoseTimeout = null;
-      }, 3000);
-    }
   };
-
-  const moveToNextPose = () => {
-    if (nextPoseTimeout) {
-      clearTimeout(nextPoseTimeout);
-      nextPoseTimeout = null;
-    }
-
-    setIsAutoProgressPending(false);
-
-    const currentIndex = poseList.indexOf(currentPose);
-    const nextIndex = (currentIndex + 1) % poseList.length;
-    const nextPose = poseList[nextIndex];
-
-    setNextPoseName(nextPose);
-    setShowPoseTransition(true);
-    setTransitionCountdown(3);
-  };
-
-  useEffect(() => {
-    if (countdown == 0 && autoProgress) {
-      moveToNextPose();
-    }
-  }, [countdown]);
 
   const startTraining = () => {
+    console.log("Training started");
+
     setIsTraining(true);
     isCurrentlyTraining = true;
 
@@ -352,8 +298,8 @@ function YogaTraining() {
     trainingInterval = setInterval(() => {
       setCountdown((prev) => {
         if (prev <= 1) {
-          clearInterval(trainingInterval);
-          clearInterval(samplingInterval);
+          clearInterval(trainingInterval!);
+          clearInterval(samplingInterval!);
           setIsTraining(false);
           isCurrentlyTraining = false;
 
@@ -365,23 +311,34 @@ function YogaTraining() {
     }, 1000);
   };
 
-  const stopPose = () => {
-    if (nextPoseTimeout) {
-      clearTimeout(nextPoseTimeout);
-      nextPoseTimeout = null;
-    }
-
-    setIsAutoProgressPending(false);
-    setIsStartPose(false);
-    cleanupAllIntervals();
-    isCurrentlyTraining = false;
-    setShowSequenceProgress(false);
-  };
-
   const startYoga = () => {
+    console.log("Starting yoga session...");
     setIsStartPose(true);
     runMovenet();
   };
+
+  // Cleanup function
+  function cleanupAllIntervals() {
+    if (interval) clearInterval(interval);
+    if (trainingInterval) clearInterval(trainingInterval);
+    if (samplingInterval) clearInterval(samplingInterval);
+  }
+
+  useEffect(() => {
+    const timeDiff = (currentTime - startingTime) / 1000;
+    if (flag) {
+      setPoseTime(timeDiff);
+    }
+    if ((currentTime - startingTime) / 1000 > bestPerform) {
+      setBestPerform(timeDiff);
+    }
+  }, [currentTime]);
+
+  useEffect(() => {
+    return () => {
+      cleanupAllIntervals();
+    };
+  }, []);
 
   if (isStartPose) {
     return (
@@ -407,41 +364,11 @@ function YogaTraining() {
             </div>
           </div>
 
-          {/* Pose sequence progress */}
-          {showSequenceProgress && (
-            <div className="flex justify-center mb-6">
-              <div className="glass-card rounded-full px-4 py-2">
-                <div className="flex items-center space-x-2">
-                  {poseList.map((pose, index) => (
-                    <div
-                      key={pose}
-                      className={`w-3 h-3 rounded-full ${
-                        pose === currentPose
-                          ? "bg-primary ring-2 ring-primary/50"
-                          : completedPoses.includes(pose)
-                          ? "bg-green-500"
-                          : "bg-muted"
-                      }`}
-                      title={pose}
-                    />
-                  ))}
-                  <span className="text-muted-foreground text-sm ml-2">
-                    {poseList.indexOf(currentPose) + 1}/{poseList.length}
-                  </span>
-                </div>
-              </div>
-            </div>
-          )}
-
           <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
-            {/* Left sidebar for stats */}
-            <div className="lg:col-span-1">
+            {/* Left sidebar */}
+            <div className="xl:col-span-1">
               {/* Performance metrics */}
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="glass-card p-4 mb-6"
-              >
+              <div className="glass-card p-4 mb-6">
                 <h3 className="text-xl font-bold text-foreground mb-4 border-b border-border pb-2">
                   Performance
                 </h3>
@@ -459,15 +386,10 @@ function YogaTraining() {
                     </span>
                   </div>
                 </div>
-              </motion.div>
+              </div>
 
               {/* Reference pose image */}
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.1 }}
-                className="glass-card p-4 mb-6"
-              >
+              <div className="glass-card p-4 mb-6">
                 <h3 className="text-xl font-bold text-foreground mb-4 border-b border-border pb-2">
                   Reference Pose
                 </h3>
@@ -478,15 +400,10 @@ function YogaTraining() {
                     className="max-h-60 object-contain"
                   />
                 </div>
-              </motion.div>
+              </div>
 
               {/* Training data */}
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.2 }}
-                className="glass-card p-4"
-              >
+              <div className="glass-card p-4">
                 <h3 className="text-xl font-bold text-foreground mb-4 border-b border-border pb-2">
                   {isTraining ? "Training in Progress" : "Training Results"}
                 </h3>
@@ -502,10 +419,6 @@ function YogaTraining() {
                       <span className="font-semibold text-foreground">
                         {currentConfidence}%
                       </span>
-                    </div>
-                    <div className="flex justify-between mb-2">
-                      <span>Samples:</span>
-                      <span className="font-semibold text-foreground">{samples}</span>
                     </div>
 
                     {/* Progress bar */}
@@ -534,17 +447,6 @@ function YogaTraining() {
                       <span>Based on:</span>
                       <span className="font-semibold text-foreground">{samples} samples</span>
                     </div>
-
-                    {autoProgress && isAutoProgressPending && (
-                      <div className="mt-4 text-center">
-                        <div className="flex justify-center">
-                          <div className="animate-spin h-5 w-5 mr-2 text-primary border-2 border-primary border-t-transparent rounded-full"></div>
-                          <p className="text-muted-foreground text-sm">
-                            Moving to next pose in 3 seconds...
-                          </p>
-                        </div>
-                      </div>
-                    )}
                   </div>
                 )}
 
@@ -553,45 +455,13 @@ function YogaTraining() {
                     Start training to see your results
                   </div>
                 )}
-              </motion.div>
-
-              {/* Auto-progress toggle */}
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.3 }}
-                className="mt-6 glass-card p-4"
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground font-medium">
-                    Auto-progress through poses
-                  </span>
-                  <label className="relative inline-flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      className="sr-only peer"
-                      checked={autoProgress}
-                      onChange={() => {
-                        setAutoProgress(!autoProgress);
-                        if (autoProgress) {
-                          if (nextPoseTimeout) {
-                            clearTimeout(nextPoseTimeout);
-                            nextPoseTimeout = null;
-                          }
-                          setIsAutoProgressPending(false);
-                        }
-                      }}
-                    />
-                    <div className="w-11 h-6 bg-muted peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-muted after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary"></div>
-                  </label>
-                </div>
-              </motion.div>
+              </div>
             </div>
 
             {/* Right - webcam and controls */}
             <div className="xl:col-span-2">
-              {/* Webcam container with properly aligned canvas */}
-              <div className="relative w-full h-[480px] mb-6 bg-muted/20 rounded-lg overflow-hidden border border-border">
+              {/* Webcam container */}
+              <div className="relative w-full max-w-md mx-auto mb-6 bg-muted/20 rounded-lg overflow-hidden border border-border" style={{ aspectRatio: '3/4' }}>
                 <Webcam
                   width="100%"
                   height="100%"
@@ -606,6 +476,13 @@ function YogaTraining() {
                     objectFit: "cover",
                   }}
                   mirrored={true}
+                  onUserMedia={(stream) => {
+                    console.log("Camera access granted");
+                  }}
+                  onUserMediaError={(error) => {
+                    console.error("Camera access error:", error);
+                    setError("Camera access denied. Please allow camera access and refresh the page.");
+                  }}
                 />
                 <canvas
                   ref={canvasRef}
@@ -643,48 +520,16 @@ function YogaTraining() {
                     </span>
                   </div>
                 )}
-
-                {/* Auto-progress countdown overlay */}
-                {!isTraining && isAutoProgressPending && (
-                  <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 bg-green-500 px-4 py-2 rounded-lg z-10 flex items-center">
-                    <div className="animate-spin h-5 w-5 mr-2 text-white border-2 border-white border-t-transparent rounded-full"></div>
-                    <span className="text-white font-semibold">
-                      Moving to next pose in 3 seconds...
-                    </span>
-                  </div>
-                )}
-
-                {/* Completed session message */}
-                {completedPoses.length === poseList.length && (
-                  <div className="absolute inset-0 bg-background/90 flex items-center justify-center z-20">
-                    <div className="glass-card p-6 max-w-md text-center">
-                      <h2 className="text-2xl font-bold text-foreground mb-3">
-                        Great Job!
-                      </h2>
-                      <p className="text-muted-foreground mb-4">
-                        You've completed all poses in the sequence!
-                      </p>
-                      <button
-                        onClick={stopPose}
-                        className="bg-primary text-primary-foreground font-bold py-2 px-4 rounded-lg hover:bg-primary/90"
-                      >
-                        Finish Session
-                      </button>
-                    </div>
-                  </div>
-                )}
               </div>
 
               {/* Action buttons */}
               <div className="flex justify-center space-x-4 mb-6">
-                <Button
-                  onClick={stopPose}
-                  variant="destructive"
-                  className="gap-2"
-                >
-                  <ArrowLeft className="w-4 h-4" />
-                  Back to Selection
-                </Button>
+                <Link to="/yoga">
+                  <Button variant="destructive" className="gap-2">
+                    <ArrowLeft className="w-4 h-4" />
+                    Back to Selection
+                  </Button>
+                </Link>
                 <Button
                   onClick={startTraining}
                   disabled={isTraining}
@@ -706,17 +551,6 @@ function YogaTraining() {
                     </>
                   )}
                 </Button>
-
-                {!isTraining && countdown === 0 && (
-                  <Button
-                    onClick={moveToNextPose}
-                    variant="outline"
-                    className="gap-2"
-                  >
-                    <Target className="w-4 h-4" />
-                    {isAutoProgressPending ? "Skip Wait" : "Next Pose"}
-                  </Button>
-                )}
               </div>
 
               {/* Tips section */}
@@ -742,33 +576,6 @@ function YogaTraining() {
             </div>
           </div>
         </div>
-
-        {/* Pose transition overlay */}
-        {showPoseTransition && (
-          <div className="fixed inset-0 flex items-center justify-center z-50 bg-background/90">
-            <div className="glass-card p-8 rounded-xl max-w-md text-center">
-              <h2 className="text-2xl font-bold text-foreground mb-4">
-                Moving to Next Pose
-              </h2>
-              <div className="w-32 h-32 mx-auto mb-4 bg-muted/20 rounded-lg p-2 flex items-center justify-center">
-                <img
-                  src={poseImages[nextPoseName as keyof typeof poseImages]}
-                  alt={nextPoseName}
-                  className="object-contain max-h-full"
-                />
-              </div>
-              <p className="text-xl text-foreground font-semibold mb-2">
-                {nextPoseName} Pose
-              </p>
-              <div className="w-16 h-16 rounded-full bg-primary flex items-center justify-center mx-auto mt-4 mb-2">
-                <span className="text-2xl font-bold text-primary-foreground">
-                  {transitionCountdown}
-                </span>
-              </div>
-              <p className="text-sm text-muted-foreground">Get ready to begin...</p>
-            </div>
-          </div>
-        )}
       </div>
     );
   }
@@ -797,7 +604,16 @@ function YogaTraining() {
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-8">
           <div className="glass-card p-6 rounded-2xl">
             <h2 className="text-2xl font-bold text-foreground mb-6">Pose Instructions</h2>
-            <PoseInstructions currentPose={currentPose} />
+            <div className="space-y-4">
+              <h3 className="text-lg font-semibold text-foreground">Instructions for {currentPose}</h3>
+              <ul className="space-y-2">
+                {poseInstructions[currentPose as keyof typeof poseInstructions]?.map((instruction, index) => (
+                  <li key={index} className="text-muted-foreground leading-relaxed">
+                    {instruction}
+                  </li>
+                ))}
+              </ul>
+            </div>
           </div>
 
           <div className="glass-card p-6 rounded-2xl flex flex-col items-center justify-center">
